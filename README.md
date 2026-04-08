@@ -33,37 +33,9 @@ Then choose your setup method:
 
 | Method | Best for | Status |
 |---|---|---|
-| [🐳 Docker](#-docker-setup) | Most users, fastest path | ✅ Ready |
 | [💻 Local system](#-local-setup) | Dev environments, no Docker | ✅ Ready |
+| [🐳 Docker](#-docker-setup) | Most users, fastest path | ✅ Ready |
 | [🦙 Ollama](#-ollama-setup) | Local LLM / offline use | 🚧 Coming soon |
-
----
-
-## 🐳 Docker setup
-
-> Recommended for most users. Requires [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/).
-
-```bash
-cd docker
-docker compose up -d
-```
-
-That's the default path. OpenClaw will be available at `http://localhost:3000`.
-
-**GPU support** (NVIDIA):
-
-```bash
-docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
-```
-
-**What gets started:**
-
-- OpenClaw app container
-- Postgres database
-- Redis cache
-- Optional: Nginx reverse proxy (see `config/nginx.conf`)
-
-→ See [`docker/README.md`](docker/README.md) for full options, environment variables, and troubleshooting.
 
 ---
 
@@ -100,6 +72,34 @@ The scripts will:
 5. Start OpenClaw
 
 → See [`local/README.md`](local/README.md) for manual steps and virtualenv details.
+
+---
+
+## 🐳 Docker setup
+
+> Recommended for most users. Requires [Docker](https://docs.docker.com/get-docker/) and [Docker Compose](https://docs.docker.com/compose/).
+
+```bash
+cd docker
+docker compose up -d
+```
+
+That's the default path. OpenClaw will be available at `http://localhost:3000`.
+
+**GPU support** (NVIDIA):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
+```
+
+**What gets started:**
+
+- OpenClaw app container
+- Postgres database
+- Redis cache
+- Optional: Nginx reverse proxy (see `config/nginx.conf`)
+
+→ See [`docker/README.md`](docker/README.md) for full options, environment variables, and troubleshooting.
 
 ---
 
