@@ -14,7 +14,10 @@ else
     SUDO="sudo"
 fi
 
-# ─── OS selection ─────────────────────────────────────────────────────────────
+# ─── OS selection: install system deps only (curl, git, build tools) ──────────
+# Node.js is NOT installed system-wide here — the OpenClaw local prefix
+# installer (install-cli.sh) handles Node under ~/.openclaw, which avoids
+# EACCES permission errors from writing to /usr/lib/node_modules.
 echo "Select your operating system to proceed:"
 
 options=(
@@ -29,32 +32,27 @@ select opt in "${options[@]}"
 do
     case $opt in
         "Ubuntu / Debian")
-            echo "--> Preparing installation for Ubuntu/Debian..."
+            echo "--> Installing system dependencies for Ubuntu/Debian..."
             $SUDO apt update && $SUDO apt upgrade -y
             $SUDO apt install -y curl git build-essential
-            # Node.js 22 LTS via NodeSource (meets openclaw's 22.14+ requirement)
-            curl -fsSL https://deb.nodesource.com/setup_22.x | $SUDO -E bash -
-            $SUDO apt install -y nodejs
             break
             ;;
         "Arch Linux")
-            echo "--> Preparing installation for Arch Linux..."
-            $SUDO pacman -Syu --needed base-devel curl git nodejs npm
+            echo "--> Installing system dependencies for Arch Linux..."
+            $SUDO pacman -Syu --needed base-devel curl git
             break
             ;;
         "Fedora")
-            echo "--> Preparing installation for Fedora..."
+            echo "--> Installing system dependencies for Fedora..."
             $SUDO dnf update -y
             $SUDO dnf groupinstall -y "Development Tools"
-            $SUDO dnf install -y curl git nodejs
+            $SUDO dnf install -y curl git
             break
             ;;
         "CentOS / RHEL")
-            echo "--> Preparing installation for RHEL-based system..."
+            echo "--> Installing system dependencies for CentOS/RHEL..."
             $SUDO dnf update -y
             $SUDO dnf install -y curl git gcc-c++ make
-            curl -fsSL https://rpm.nodesource.com/setup_22.x | $SUDO bash -
-            $SUDO dnf install -y nodejs
             break
             ;;
         "Exit")
@@ -67,56 +65,55 @@ do
     esac
 done
 
-# ─── Verify Node ──────────────────────────────────────────────────────────────
-echo "------------------------------------------"
-echo "🔍 Verifying environment..."
-node -v
-npm -v
-
-# ─── PATH fix: ensure global npm bin is reachable ─────────────────────────────
-NPM_BIN="$(npm prefix -g)/bin"
-if [[ ":$PATH:" != *":$NPM_BIN:"* ]]; then
-    echo "⚠️  Adding npm global bin to PATH for this session..."
-    export PATH="$NPM_BIN:$PATH"
-
-    # Persist to shell rc file
-    SHELL_RC=""
-    if [ -f "$HOME/.zshrc" ]; then
-        SHELL_RC="$HOME/.zshrc"
-    elif [ -f "$HOME/.bashrc" ]; then
-        SHELL_RC="$HOME/.bashrc"
-    fi
-
-    if [ -n "$SHELL_RC" ]; then
-        echo "" >> "$SHELL_RC"
-        echo "# Added by openclaw installer" >> "$SHELL_RC"
-        echo 'export PATH="$(npm prefix -g)/bin:$PATH"' >> "$SHELL_RC"
-        echo "✅ PATH updated in $SHELL_RC — open a new terminal after install."
-    fi
-fi
-
-# ─── Install OpenClaw ─────────────────────────────────────────────────────────
+# ─── Install OpenClaw via official local prefix installer ─────────────────────
+# install-cli.sh installs both Node and OpenClaw under ~/.openclaw
+# — no sudo required, no writes to /usr/lib/node_modules.
+# Source: https://openclaw.ai/install-cli.sh (official docs)
 echo "------------------------------------------"
 echo "🛠️  Installing OpenClaw CLI..."
+echo "   (Node + OpenClaw will be installed under ~/.openclaw)"
+echo ""
+curl -fsSL https://openclaw.ai/install-cli.sh | bash
 
-# Use official package name from npm registry
-npm install -g openclaw@latest
+# ─── Reload PATH so openclaw is usable in this session ────────────────────────
+# install-cli.sh writes to ~/.bashrc or ~/.zshrc, but those only apply to
+# new shells. We export the bin path directly so the rest of this script
+# can call openclaw without needing to open a new terminal.
+export PATH="$HOME/.openclaw/bin:$PATH"
+
+if [ -f "$HOME/.zshrc" ]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.zshrc" 2>/dev/null || true
+elif [ -f "$HOME/.bashrc" ]; then
+    # shellcheck source=/dev/null
+    source "$HOME/.bashrc" 2>/dev/null || true
+fi
 
 # ─── Verify CLI is accessible ─────────────────────────────────────────────────
+echo "------------------------------------------"
+echo "🔍 Verifying installation..."
+
 if ! command -v openclaw &> /dev/null; then
     echo ""
     echo "❌ 'openclaw' command not found after install."
-    echo "   Try opening a new terminal, or run:"
-    echo "   export PATH=\"\$(npm prefix -g)/bin:\$PATH\""
+    echo ""
+    echo "   This usually means ~/.openclaw/bin is not in your PATH yet."
+    echo "   Fix it by running:"
+    echo ""
+    echo "       export PATH=\"\$HOME/.openclaw/bin:\$PATH\""
+    echo ""
+    echo "   To make it permanent, add the above line to ~/.bashrc or ~/.zshrc"
+    echo "   then open a new terminal and re-run this script."
     exit 1
 fi
 
 openclaw --version
 
-# ─── Onboarding ───────────────────────────────────────────────────────────────
+# ─── Onboarding + daemon install ──────────────────────────────────────────────
+# --install-daemon sets up a systemd user service on Linux/WSL2 so the
+# gateway starts automatically on login (from official docs).
 echo "------------------------------------------"
 echo "⚙️  Starting OpenClaw onboarding..."
-echo "   (installs daemon + runs guided setup)"
 echo ""
 openclaw onboard --install-daemon
 
